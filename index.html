@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Duck Hessian: Cacería de Extremos</title>
+<style>
+:root{--bg:#0b1220;--fg:#fff;--panel:#0d1b2af0;--acc:#ffb703;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--fg:#fff;--panel:#0d1b2af0;--acc:#ffb703}}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation}
+#app{display:flex;flex-direction:column;height:100%}
+#hud{display:flex;justify-content:space-between;padding:6px 12px;font-weight:800;font-size:13px;letter-spacing:.5px}
+#qp{padding:6px 10px 8px;background:var(--panel);font-size:13px;line-height:1.35;border-bottom:2px solid var(--acc)}
+#qp b{color:var(--acc)}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.o{font-size:12px;background:#ffffff18;border-radius:6px;padding:4px 6px}
+.o i{font-style:normal;font-weight:800;background:var(--acc);color:#000;border-radius:50%;display:inline-block;width:17px;height:17px;text-align:center;margin-right:4px;font-size:11px;line-height:17px}
+#wrap{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:none;touch-action:none}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#000b;z-index:5;overflow:auto}
+.ov.top{align-items:flex-start;background:transparent;pointer-events:none;display:none}
+.card{max-width:430px;background:#111c2e;border:2px solid var(--acc);border-radius:14px;padding:14px 16px;text-align:center;font-size:14px;line-height:1.4;pointer-events:auto}
+.card h2{margin:0 0 6px;font-size:19px;color:var(--acc)}
+.card p{margin:6px 0}
+.card input{width:80%;padding:9px;border-radius:8px;border:0;font-size:15px;text-align:center}
+button{background:var(--acc);color:#000;border:0;border-radius:10px;padding:10px 20px;font-weight:800;font-size:15px;margin-top:8px}
+.cr{font-size:11px;opacity:.75}
+ul{text-align:left;font-size:13px;margin:6px 0;padding-left:18px}
+</style></head><body>
+<div id="app">
+ <div id="hud"><span>NIVEL 1/6</span><span>⭐ 0</span><span>❤️❤️❤️</span></div>
+ <div id="qp"><b>🦆 DUCK HESSIAN</b><br>Dispara al pato que lleve la letra de la respuesta correcta.</div>
+ <div id="wrap">
+  <canvas id="cv"></canvas>
+  <div class="ov" id="start"><div class="card">
+   <h2>🦆 DUCK HESSIAN</h2>
+   <p><b>Máximos y mínimos · Criterio de la Hessiana</b><br>Cálculo Multivariable · tipo parcial</p>
+   <ul><li>6 niveles, cada vez más difíciles. El nivel 6 es el <b>jefe final</b>.</li>
+   <li>Ten <b>lápiz y papel</b>: resuelve el ejercicio y dispara al pato con la letra correcta.</li>
+   <li>3 balas por nivel, 3 vidas y tiempo límite: si se acaba, los patos escapan.</li></ul>
+   <input id="nm" placeholder="Tu nombre" maxlength="24"><br>
+   <button id="go">¡COMENZAR CAZA!</button>
+   <p class="cr">Creado por Katherin Michell Perea Cruz, Lorena Alejandra Guerrero Peinado y Maria Alexandra Duarte Bello<br>Materia: Cálculo · Grupo A252</p>
+  </div></div>
+  <div class="ov top" id="res"></div>
+  <div class="ov" id="end" style="display:none"></div>
+ </div>
+</div>
+<script>
+const Q=[
+{t:"Nivel 1 · Clasificación de puntos críticos",q:"f(x,y) = x³ + y³ − 3xy. Clasifica sus puntos críticos con la Hessiana.",
+o:["(0,0) silla; (1,1) mínimo local","(0,0) mínimo local; (1,1) silla","(0,0) silla; (1,1) máximo local","(0,0) máximo local; (1,1) mínimo local"],c:0,
+e:"∇f=0 ⇒ y=x², x=y² ⇒ (0,0) y (1,1). D = fxx·fyy − fxy² = 36xy − 9. En (0,0): D=−9<0 → silla. En (1,1): D=27>0 y fxx=6>0 → mínimo local (f=−1)."},
+{t:"Nivel 2 · Parámetro en la Hessiana",q:"Para f(x,y) = x² + kxy + 4y², ¿para qué valores de k el origen es un mínimo local?",
+o:["|k| < 4","|k| < 8","k < 4","|k| < 2"],c:0,
+e:"H = [[2, k],[k, 8]]. Se necesita fxx = 2 > 0 y D = 16 − k² > 0 ⇒ |k| < 4. Si |k| = 4, D = 0 y el criterio no concluye."},
+{t:"Nivel 3 · Varios puntos críticos",q:"f(x,y) = x⁴ + y⁴ − 4xy + 1. ¿Cuántos mínimos locales y sillas tiene, y cuál es el valor mínimo?",
+o:["2 mínimos locales (valor −1) y 1 silla","1 mínimo local (valor −1) y 2 sillas","2 mínimos locales (valor 1) y 1 silla","3 mínimos locales y ninguna silla"],c:0,
+e:"fx=4x³−4y=0 y fy=4y³−4x=0 ⇒ y=x³ y x⁹=x ⇒ x ∈ {0, 1, −1}. D = 144x²y² − 16. (0,0): D=−16 → silla. (1,1) y (−1,−1): D=128>0, fxx=12>0 → mínimos con f=−1."},
+{t:"Nivel 4 · Tres variables",q:"f(x,y,z) = x² + y² + z² + 2xy + 2yz. El único punto crítico es el origen. ¿Qué es?",
+o:["Punto silla (Hessiana indefinida)","Mínimo local","Máximo local","No concluyente (det H = 0)"],c:0,
+e:"H = [[2,2,0],[2,2,2],[0,2,2]]. Menores principales: 2, 0, −8. Autovalores: 2 y 2±2√2 (≈4.83 y −0.83), de signos mixtos ⇒ indefinida ⇒ silla. Además det H = −8 ≠ 0."},
+{t:"Nivel 5 · Extremos absolutos",q:"Halla los extremos absolutos de f(x,y) = x² + y² − 2x en el disco x² + y² ≤ 4.",
+o:["Máx 8, mín −1","Máx 8, mín 0","Máx 4, mín −1","Máx 6, mín −1"],c:0,
+e:"Interior: fx=2x−2=0, fy=2y=0 ⇒ (1,0), D=4>0, fxx>0 → f=−1. Frontera: x²+y²=4 ⇒ f=4−2x con x∈[−2,2]: máx 8 en (−2,0), mín 0 en (2,0). Comparando: máx 8, mín −1."},
+{t:"JEFE FINAL · Multiplicadores de Lagrange",q:"Mínimo de f(x,y,z) = x² + y² + z² sujeto a x + 2y + 3z = 14.",
+o:["14, en (1, 2, 3)","√14, en (1, 2, 3)","28, en (2, 4, 6)","7, en (½, 1, 3/2)"],c:0,
+e:"L = f − λ(x+2y+3z−14): 2x=λ, 2y=2λ, 2z=3λ ⇒ (x,y,z) = (λ/2)(1,2,3). Restricción: (λ/2)(1+4+9)=14 ⇒ λ/2=1 ⇒ (1,2,3), f=14. La Hessiana de L es 2I (definida positiva) ⇒ mínimo."}
+];
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d');
+let W=300,H=300,U=1,GY=200,lvl=0,lives=3,score=0,right=0,ammo=3,ducks=[],phase='menu',tl=0,tot=60,order=[],cor=0,mx=-99,my=-99,flash=0,dog={t:0,ok:0},name='',tick=0,toast='',tt=0,ac;
+const clouds=[{x:.2,y:.12,s:1},{x:.6,y:.2,s:1.3},{x:.9,y:.08,s:.8}];
+function rs(){const d=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);U=Math.max(.75,Math.min(W/400,1.4));GY=H*.66}
+new ResizeObserver(rs).observe($('wrap'));addEventListener('resize',rs);
+function snd(k){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
+if(k=='shot'){const n=ac.sampleRate*.25,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=.4;s.buffer=b;s.connect(g);g.connect(ac.destination);s.start()}
+else{(k=='ok'?[523,659,784]:[220,165,110]).forEach((fr,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=k=='ok'?'square':'sawtooth';o.frequency.value=fr;g.gain.setValueAtTime(.1,t+i*.12);g.gain.exponentialRampToValueAtTime(.001,t+i*.12+.11);o.connect(g);g.connect(ac.destination);o.start(t+i*.12);o.stop(t+i*.12+.12)})}}catch(e){}}
+function hud(){$('hud').innerHTML=`<span>NIVEL ${lvl+1}/6${lvl==5?' · JEFE':''}</span><span>⭐ ${score}</span><span>${'❤️'.repeat(lives)}${'🖤'.repeat(3-lives)}</span>`}
+function startLevel(){const q=Q[lvl];ammo=3;phase='intro';dog={t:0,ok:0};ducks=[];
+order=[0,1,2,3].sort(()=>Math.random()-.5);cor=order.indexOf(q.c);
+$('qp').innerHTML=`<b>${q.t}</b><br>${q.q}<div id="opts">`+order.map((o,i)=>`<div class="o"><i>${'ABCD'[i]}</i>${q.o[o]}</div>`).join('')+'</div>';
+hud();setTimeout(()=>{if(phase=='intro')launch()},1800)}
+function launch(){phase='play';tot=tl=70-6*lvl;const sp=(110+lvl*32)*U;
+ducks=[0,1,2,3].map(i=>{const a=-Math.PI/2+(Math.random()-.5)*1.6;return{x:W*(.18+.21*i),y:GY,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,i,st:'fly',ph:Math.random()*6,sp,dir:1,rot:0}})}
+function shoot(){if(phase!='play'||ammo<=0)return;ammo--;flash=1;snd('shot');
+for(let k=ducks.length-1;k>=0;k--){const d=ducks[k];if(d.st=='fly'&&Math.hypot(mx-d.x,my-d.y)<40*U){d.st='fall';
+if(d.i==cor){win();return}toast='¡Ese no es! ✘';tt=1.2;break}}
+if(ammo==0&&phase=='play')fail('ammo')}
+function win(){phase='res';dog={t:0,ok:1};const p=100+ammo*40+Math.round(tl);score+=p;right++;snd('ok');hud();setTimeout(()=>showRes(1,p),1100)}
+function fail(r){lives--;phase='res';dog={t:0,ok:0};ducks.forEach(d=>{if(d.st=='fly'){d.st='away';d.vy=-300*U;d.vx=(Math.random()-.5)*100}});snd('no');hud();setTimeout(()=>showRes(0,r),1100)}
+function showRes(ok,x){const q=Q[lvl],last=lvl==5||lives<=0;
+$('res').innerHTML=`<div class="card"><h2>${ok?'🦆 ¡Pato cazado! +'+x+' pts':(x=='time'?'💨 Se escaparon los patos':'💥 Sin balas')}</h2><p><b>Respuesta correcta:</b> ${'ABCD'[cor]}) ${q.o[q.c]}</p><p style="font-size:12.5px;text-align:left">${q.e}</p><button id="nx">${last?'Ver resultados':'Siguiente nivel ▶'}</button></div>`;
+$('res').style.display='flex';$('nx').onclick=()=>{$('res').style.display='none';lvl++;last?end():startLevel()}}
+function end(){phase='menu';ducks=[];const g=(right/6*5).toFixed(1),t=right==6?'🏆 ¡Cazador Legendario!':right>=4?'🎯 Buen tiro, cazador':'🐕 El perro se ríe de ti… ¡a practicar!';
+$('end').innerHTML=`<div class="card"><h2>${t}</h2><p>${name?name+', acertaste ':'Acertaste '}<b>${right}/6</b> ejercicios</p><p>Puntaje: <b>${score}</b><br>Nota: <b>${g}/5.0</b></p><button id="again">Jugar de nuevo</button><p class="cr">Creado por Katherin Michell Perea Cruz, Lorena Alejandra Guerrero Peinado y Maria Alexandra Duarte Bello<br>Materia: Cálculo · Grupo A252</p></div>`;
+$('end').style.display='flex';$('again').onclick=()=>{$('end').style.display='none';lvl=0;lives=3;score=0;right=0;startLevel()}}
+$('go').onclick=()=>{name=$('nm').value.trim();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}$('start').style.display='none';startLevel()};
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;shoot()});
+function update(dt){if(phase=='intro'||phase=='res')dog.t+=dt;
+if(phase=='play'){tl-=dt;if(tl<=0)fail('time')}
+ducks.forEach(d=>{d.ph+=dt*16;
+if(d.st=='fly'){if(Math.random()<dt*(.7+lvl*.15)){const a=Math.random()*6.283;d.vx=Math.cos(a)*d.sp;d.vy=Math.sin(a)*d.sp}
+d.x+=d.vx*dt;d.y+=d.vy*dt;const m=30*U;if(d.x<m)d.vx=Math.abs(d.vx);if(d.x>W-m)d.vx=-Math.abs(d.vx);if(d.y<m+14)d.vy=Math.abs(d.vy);if(d.y>GY-24*U)d.vy=-Math.abs(d.vy)-d.sp*.3;if(d.vx)d.dir=d.vx>0?1:-1}
+else if(d.st=='fall'){d.y+=dt*320*U;d.rot+=dt*8}else{d.x+=d.vx*dt;d.y+=d.vy*dt}});
+ducks=ducks.filter(d=>d.y<GY+40&&d.y>-80)}
+function duck(x,y,dir,ph,s,L,rot){cx.save();cx.translate(x,y);cx.rotate(rot||0);cx.scale(dir*s,s);
+cx.fillStyle='#8a5a2b';cx.beginPath();cx.ellipse(0,0,24,14,0,0,7);cx.fill();
+cx.fillStyle='#d9d4c7';cx.beginPath();cx.ellipse(-4,6,15,6,0,0,7);cx.fill();
+cx.fillStyle='#222';cx.beginPath();cx.moveTo(-22,-3);cx.lineTo(-33,-7);cx.lineTo(-22,6);cx.fill();
+cx.fillStyle='#1f8a3b';cx.beginPath();cx.arc(20,-10,9,0,7);cx.fill();
+cx.fillStyle='#fff';cx.fillRect(14,-3,11,2.5);
+cx.fillStyle='#f4b400';cx.beginPath();cx.moveTo(27,-12);cx.lineTo(38,-8);cx.lineTo(27,-6);cx.fill();
+cx.fillStyle='#000';cx.beginPath();cx.arc(23,-12,1.7,0,7);cx.fill();
+cx.save();cx.translate(-2,-6);cx.rotate(Math.sin(ph)*.8-.2);cx.fillStyle='#5b3a17';cx.beginPath();cx.ellipse(-2,-11,19,7,-.2,0,7);cx.fill();cx.restore();
+cx.restore();
+if(L){cx.fillStyle='#000c';cx.beginPath();cx.arc(x,y+27*s,11*s,0,7);cx.fill();cx.strokeStyle='#ffb703';cx.lineWidth=2;cx.stroke();cx.fillStyle='#ffb703';cx.font='800 '+Math.round(14*s)+'px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(L,x,y+27.5*s)}}
+function dogd(x,y,m){const u=U;cx.save();if(m==2)x+=Math.sin(dog.t*30)*2;
+cx.fillStyle='#7a4318';cx.beginPath();cx.ellipse(x-17*u,y,8*u,15*u,.3,0,7);cx.fill();
+cx.fillStyle='#c27a35';cx.beginPath();cx.arc(x,y,19*u,0,7);cx.fill();
+cx.fillStyle='#e0a56a';cx.beginPath();cx.ellipse(x+9*u,y+6*u,13*u,9*u,0,0,7);cx.fill();
+if(m==2){cx.fillStyle='#400';cx.beginPath();cx.ellipse(x+9*u,y+12*u,8*u,5*u,0,0,7);cx.fill()}
+cx.fillStyle='#000';cx.beginPath();cx.arc(x+18*u,y+2*u,3.5*u,0,7);cx.fill();cx.beginPath();cx.arc(x-1*u,y-5*u,2.6*u,0,7);cx.fill();
+if(m==1)duck(x+4*u,y-34*u,1,0,.8*u,null,0);
+if(m==2){cx.fillStyle='#fff';cx.font='800 '+Math.round(16*u)+'px system-ui';cx.textAlign='center';cx.fillText('¡JA JA JA!',x,y-30*u)}
+cx.restore()}
+function draw(t){const g=cx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#3b9cff');g.addColorStop(1,'#d3efff');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+cx.fillStyle='#fff6a8';cx.beginPath();cx.arc(W*.84,H*.14,24*U,0,7);cx.fill();
+cx.fillStyle='#fff';clouds.forEach(c=>{const x=((c.x*W+t*8*c.s)%(W+160))-80,y=c.y*H;[[0,0,20],[20,6,15],[-20,6,15],[0,10,18]].forEach(p=>{cx.beginPath();cx.arc(x+p[0]*U*c.s,y+p[1]*U*c.s,p[2]*U*c.s,0,7);cx.fill()})});
+[['#4a9a55',.56,.05,70],['#37803f',.62,.04,110]].forEach((h,k)=>{cx.fillStyle=h[0];cx.beginPath();cx.moveTo(0,GY);for(let x=0;x<=W;x+=10)cx.lineTo(x,H*h[1]+Math.sin(x/h[3]+k*2)*H*h[2]);cx.lineTo(W,GY);cx.fill()});
+const tx=W*.1;cx.fillStyle='#5a3a1c';cx.fillRect(tx-8*U,GY-105*U,16*U,110*U);cx.fillStyle='#1f6b2c';[[0,-125,42],[-26,-98,28],[26,-98,28]].forEach(p=>{cx.beginPath();cx.arc(tx+p[0]*U,GY+p[1]*U,p[2]*U,0,7);cx.fill()});
+const gg=cx.createLinearGradient(0,GY,0,H);gg.addColorStop(0,'#3aa13a');gg.addColorStop(1,'#175c20');cx.fillStyle=gg;cx.fillRect(0,GY,W,H-GY);
+cx.strokeStyle='#4fc24f';cx.lineWidth=1.5;cx.beginPath();for(let x=0;x<W;x+=6){const h=(8+((x*37)%11))*U;cx.moveTo(x,GY+4);cx.lineTo(x+2+Math.sin(t*2+x)*1.5,GY-h)}cx.stroke();
+const fy=GY+(H-GY)*.5;
+if(phase=='intro'){const p=Math.min(dog.t/1.6,1);dogd(W*(.1+.6*p),fy-4*U-Math.abs(Math.sin(dog.t*8))*6*U,0)}
+else if(phase=='res'){dogd(W/2,fy+16*U-Math.min(dog.t/.6,1)*50*U,dog.ok?1:2)}
+ducks.forEach(d=>duck(d.x,d.y,d.dir,d.ph,U*(1.15-lvl*.03),'ABCD'[d.i],d.rot));
+cx.fillStyle='#145a1d';cx.fillRect(0,fy,W,H-fy);cx.beginPath();for(let x=0;x<W;x+=5){const h=(14+((x*53)%17))*U;cx.moveTo(x,fy+2);cx.lineTo(x+3,fy-h);cx.lineTo(x+6,fy+2)}cx.fill();
+for(let i=0;i<ammo;i++){cx.fillStyle='#ffd24a';cx.fillRect(10+i*14,H-30,8,18);cx.fillStyle='#c97b00';cx.fillRect(10+i*14,H-14,8,5)}
+if(phase=='play'){const f=Math.max(tl/tot,0);cx.fillStyle='#0008';cx.fillRect(0,0,W,6);cx.fillStyle=f<.25?'#ff3b3b':'#ffd24a';cx.fillRect(0,0,W*f,6)}
+if(phase=='intro'){cx.fillStyle='#000a';cx.fillRect(0,H*.25,W,H*.18);cx.fillStyle='#ffd24a';cx.textAlign='center';cx.font='900 '+Math.round(34*U)+'px Impact,system-ui';cx.fillText(lvl==5?'¡JEFE FINAL!':'NIVEL '+(lvl+1),W/2,H*.36)}
+if(tt>0){tt-=1/60;cx.fillStyle='#fff';cx.strokeStyle='#000';cx.lineWidth=4;cx.font='800 '+Math.round(20*U)+'px system-ui';cx.textAlign='center';cx.strokeText(toast,W/2,H*.5);cx.fillText(toast,W/2,H*.5)}
+if(flash>0){cx.fillStyle='rgba(255,255,255,'+flash*.5+')';cx.fillRect(0,0,W,H);flash-=.2}
+if(mx>0){cx.strokeStyle='#ff2d2d';cx.lineWidth=2;cx.beginPath();cx.arc(mx,my,16*U,0,7);cx.moveTo(mx-24*U,my);cx.lineTo(mx+24*U,my);cx.moveTo(mx,my-24*U);cx.lineTo(mx,my+24*U);cx.stroke()}}
+let lt=0;function loop(ts){requestAnimationFrame(loop);const dt=Math.min((ts-lt)/1000,.05)||0;lt=ts;tick+=dt;update(dt);draw(tick)}
+rs();requestAnimationFrame(loop);
+</script></body></html>
